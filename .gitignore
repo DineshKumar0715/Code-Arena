@@ -1,0 +1,30 @@
+# IDE & Editor
+.vscode/
+.idea/
+*.iml
+*.iws
+*.ipr
+.settings/
+.classpath
+.project
+.factorypath
+
+# Build & Logs
+target/
+build/
+*.log
+
+# Secrets & Local Overrides
+.env
+.env.*
+**/.env
+**/.env.*
+.neon
+**/.neon
+application-local.yml
+**/application-local.yml
+
+# OS
+.DS_Store
+Thumbs.db
+

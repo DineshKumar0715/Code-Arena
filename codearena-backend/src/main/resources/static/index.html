@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeArena — Coding Contest & Leaderboard Engine</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #131a2e;
+      --surface-2: #1b2440;
+      --border: #2a3558;
+      --text: #e6ecff;
+      --muted: #93a3c7;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --orange: #f97316;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.2rem; }
+    .brand span.badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-hover);
+      border: 1px solid var(--accent);
+    }
+    .nav-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    a.link-btn, button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+    button:hover, a.link-btn:hover { border-color: var(--accent); }
+    main { max-width: 1240px; margin: 24px auto; padding: 0 20px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 130px; }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .list { display: grid; gap: 8px; }
+    .item {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      cursor: pointer;
+    }
+    .item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .pill {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .LIVE, .ACCEPTED, .EASY { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .UPCOMING, .MEDIUM { background: rgba(234, 179, 8, 0.16); color: var(--yellow); }
+    .ENDED, .WRONG_ANSWER, .HARD { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+    .TLE, .RUNTIME_ERROR { background: rgba(249, 115, 22, 0.18); color: var(--orange); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 10px;
+      max-width: 380px;
+      display: none;
+      z-index: 99;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>CodeArena</span>
+      <span class="badge">Contest &amp; Leaderboard Engine</span>
+    </div>
+    <div class="nav-right">
+      <span id="userStatus" class="muted">Not signed in</span>
+      <button id="logoutBtn" class="hidden" onclick="logout()">Sign out</button>
+      <a class="link-btn" href="/swagger-ui.html" target="_blank">Swagger API Docs</a>
+    </div>
+  </header>
+
+  <main>
+    <section id="authCard" class="card">
+      <h2>Account Access</h2>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:.95rem;">Sign In</h3>
+          <div class="field"><label>Username or Email</label><input id="loginId" placeholder="alice" /></div>
+          <div class="field"><label>Password</label><input id="loginPass" type="password" placeholder="••••••••" /></div>
+          <button class="primary" onclick="login()">Sign In</button>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:.95rem;">Register Participant</h3>
+          <div class="field"><label>Username</label><input id="regUser" placeholder="alice" /></div>
+          <div class="field"><label>Email</label><input id="regEmail" type="email" placeholder="alice@example.com" /></div>
+          <div class="field"><label>Password</label><input id="regPass" type="password" placeholder="At least 6 characters" /></div>
+          <button onclick="register()">Create Account</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminCard" class="card hidden">
+      <h2>Admin Controls <span class="pill LIVE">ADMIN</span></h2>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:.95rem;">Create Contest</h3>
+          <div class="field"><label>Title</label><input id="cTitle" placeholder="Weekly Round #1" /></div>
+          <div class="field"><label>Description</label><input id="cDesc" placeholder="Algorithmic sprint" /></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label>Duration (minutes from now)</label><input id="cDuration" type="number" value="120" /></div>
+            <div class="field" style="flex:1"><label>Penalty (minutes)</label><input id="cPenalty" type="number" value="20" /></div>
+          </div>
+          <button class="primary" onclick="createContest()">Create Live Contest</button>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:.95rem;">Add Problem to Selected Contest</h3>
+          <div class="row">
+            <div class="field" style="flex:1"><label>Code</label><input id="pCode" placeholder="A" /></div>
+            <div class="field" style="flex:2"><label>Title</label><input id="pTitle" placeholder="Two Sum" /></div>
+          </div>
+          <div class="row">
+            <div class="field" style="flex:1">
+              <label>Difficulty</label>
+              <select id="pDiff"><option>EASY</option><option>MEDIUM</option><option>HARD</option></select>
+            </div>
+            <div class="field" style="flex:1"><label>Points</label><input id="pPoints" type="number" value="100" /></div>
+          </div>
+          <div class="field"><label>Statement</label><textarea id="pStmt" style="min-height:60px" placeholder="Given an array of integers..."></textarea></div>
+          <button class="primary" onclick="createProblem()">Add Problem</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Contests <button onclick="loadContests()">Refresh</button></h2>
+        <div id="contestList" class="list"><div class="muted">Loading contests...</div></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span id="selectedContestTitle">Select a Contest</span>
+          <button id="registerContestBtn" class="primary hidden" onclick="registerForContest()">Register</button>
+        </h2>
+        <p id="selectedContestMeta" class="muted">Choose a contest on the left to view problems, submit code, and inspect standings.</p>
+        <div id="problemList" class="list"></div>
+      </div>
+    </section>
+
+    <section id="workspaceSection" class="grid-2 hidden">
+      <div class="card">
+        <h2 id="problemHeader">Problem Details</h2>
+        <p id="problemStatement" class="muted" style="white-space: pre-wrap;"></p>
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label>Language</label>
+            <select id="subLang">
+              <option value="JAVA">JAVA</option>
+              <option value="PYTHON">PYTHON</option>
+              <option value="CPP">CPP</option>
+              <option value="JAVASCRIPT">JAVASCRIPT</option>
+              <option value="GO">GO</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1">
+            <label>Idempotency Key</label>
+            <input id="subKey" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Source Code</label>
+          <textarea id="subCode">public class Solution { public static void main(String[] a) { System.out.println("ACCEPTED"); } }</textarea>
+        </div>
+        <button class="primary" onclick="submitSolution()">Submit Solution</button>
+        <div id="lastSubmission" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Live Leaderboard <button onclick="loadLeaderboard()">Refresh</button></h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>#</th><th>User</th><th>Score</th><th>Solved</th><th>Penalty</th><th>Problems</th></tr>
+            </thead>
+            <tbody id="leaderboardBody">
+              <tr><td colspan="6" class="muted">No leaderboard data yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('codearena_token') || null,
+      user: JSON.parse(localStorage.getItem('codearena_user') || 'null'),
+      contestId: null,
+      problemId: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || ('Request failed: ' + res.status));
+      return data;
+    }
+
+    function syncAuthUi() {
+      const signedIn = !!state.token && !!state.user;
+      document.getElementById('authCard').classList.toggle('hidden', signedIn);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !signedIn);
+      document.getElementById('adminCard').classList.toggle('hidden', !signedIn || state.user.role !== 'ADMIN');
+      document.getElementById('userStatus').textContent = signedIn
+        ? `${state.user.username} (${state.user.role})`
+        : 'Not signed in';
+    }
+
+    function saveSession(auth) {
+      state.token = auth.accessToken;
+      state.user = auth.user;
+      localStorage.setItem('codearena_token', auth.accessToken);
+      localStorage.setItem('codearena_user', JSON.stringify(auth.user));
+      syncAuthUi();
+    }
+
+    function logout() {
+      state.token = null;
+      state.user = null;
+      localStorage.removeItem('codearena_token');
+      localStorage.removeItem('codearena_user');
+      syncAuthUi();
+      showToast('Signed out');
+    }
+
+    async function login() {
+      try {
+        const auth = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            usernameOrEmail: document.getElementById('loginId').value,
+            password: document.getElementById('loginPass').value
+          })
+        });
+        saveSession(auth);
+        showToast('Signed in as ' + auth.user.username);
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function register() {
+      try {
+        const auth = await api('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('regUser').value,
+            email: document.getElementById('regEmail').value,
+            password: document.getElementById('regPass').value
+          })
+        });
+        saveSession(auth);
+        showToast('Registered & signed in as ' + auth.user.username);
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function createContest() {
+      try {
+        const now = new Date();
+        const mins = parseInt(document.getElementById('cDuration').value || '120', 10);
+        const end = new Date(now.getTime() + mins * 60000);
+        await api('/api/contests', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: document.getElementById('cTitle').value,
+            description: document.getElementById('cDesc').value,
+            startTime: now.toISOString(),
+            endTime: end.toISOString(),
+            penaltyMinutes: parseInt(document.getElementById('cPenalty').value || '20', 10)
+          })
+        });
+        showToast('Contest created');
+        loadContests();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function createProblem() {
+      if (!state.contestId) return showToast('Select a contest first');
+      try {
+        await api(`/api/contests/${state.contestId}/problems`, {
+          method: 'POST',
+          body: JSON.stringify({
+            code: document.getElementById('pCode').value,
+            title: document.getElementById('pTitle').value,
+            difficulty: document.getElementById('pDiff').value,
+            points: parseInt(document.getElementById('pPoints').value || '100', 10),
+            statement: document.getElementById('pStmt').value
+          })
+        });
+        showToast('Problem added');
+        selectContest(state.contestId);
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function loadContests() {
+      try {
+        const contests = await api('/api/contests');
+        const list = document.getElementById('contestList');
+        if (!contests.length) {
+          list.innerHTML = '<div class="muted">No contests yet.</div>';
+          return;
+        }
+        list.innerHTML = contests.map(c => `
+          <div class="item ${state.contestId === c.id ? 'active' : ''}" onclick="selectContest(${c.id})">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${c.title}</strong>
+              <span class="pill ${c.status}">${c.status}</span>
+            </div>
+            <div class="muted">${c.problemCount} problems · ${c.registeredCount} registered · ${c.penaltyMinutes}m penalty</div>
+          </div>
+        `).join('');
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function selectContest(contestId) {
+      state.contestId = contestId;
+      document.getElementById('workspaceSection').classList.remove('hidden');
+      try {
+        const [contest, problems] = await Promise.all([
+          api(`/api/contests/${contestId}`),
+          api(`/api/contests/${contestId}/problems`)
+        ]);
+        document.getElementById('selectedContestTitle').textContent = contest.title;
+        document.getElementById('selectedContestMeta').textContent =
+          `${contest.description || ''} (${contest.status} · ${contest.registeredCount} participants)`;
+        document.getElementById('registerContestBtn').classList.toggle('hidden', !state.token);
+
+        const pList = document.getElementById('problemList');
+        pList.innerHTML = problems.length
+          ? problems.map(p => `
+              <div class="item ${state.problemId === p.id ? 'active' : ''}" onclick='selectProblem(${JSON.stringify(p)})'>
+                <div class="row" style="justify-content:space-between;">
+                  <strong>${p.code}. ${p.title}</strong>
+                  <span><span class="pill ${p.difficulty}">${p.difficulty}</span> ${p.points} pts</span>
+                </div>
+              </div>
+            `).join('')
+          : '<div class="muted">No problems added to this contest yet.</div>';
+
+        if (problems.length) selectProblem(problems[0]);
+        loadContests();
+        loadLeaderboard();
+      } catch (e) { showToast(e.message); }
+    }
+
+    function selectProblem(problem) {
+      state.problemId = problem.id;
+      document.getElementById('problemHeader').textContent = `${problem.code}. ${problem.title} (${problem.points} pts)`;
+      document.getElementById('problemStatement').textContent = problem.statement;
+      document.getElementById('subKey').value = 'sub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    async function registerForContest() {
+      if (!state.contestId) return;
+      try {
+        await api(`/api/contests/${state.contestId}/register`, { method: 'POST' });
+        showToast('Registered for contest!');
+        selectContest(state.contestId);
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function submitSolution() {
+      if (!state.contestId || !state.problemId) return showToast('Select a problem first');
+      try {
+        const sub = await api(`/api/contests/${state.contestId}/submissions`, {
+          method: 'POST',
+          headers: { 'Idempotency-Key': document.getElementById('subKey').value },
+          body: JSON.stringify({
+            problemId: state.problemId,
+            language: document.getElementById('subLang').value,
+            sourceCode: document.getElementById('subCode').value,
+            idempotencyKey: document.getElementById('subKey').value
+          })
+        });
+        document.getElementById('lastSubmission').innerHTML =
+          `Verdict: <span class="pill ${sub.verdict}">${sub.verdict}</span> (${sub.executionTimeMs} ms)`;
+        document.getElementById('subKey').value = 'sub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        loadLeaderboard();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function loadLeaderboard() {
+      if (!state.contestId) return;
+      try {
+        const lb = await api(`/api/contests/${state.contestId}/leaderboard`);
+        const body = document.getElementById('leaderboardBody');
+        if (!lb.entries.length) {
+          body.innerHTML = '<tr><td colspan="6" class="muted">No participants yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = lb.entries.map(e => `
+          <tr>
+            <td><strong>#${e.rank}</strong></td>
+            <td>${e.username}</td>
+            <td>${e.totalScore}</td>
+            <td>${e.solvedCount}</td>
+            <td>${e.totalPenaltyMinutes}m</td>
+            <td>${e.problems.map(p =>
+              `<span class="pill ${p.solved ? 'ACCEPTED' : ''}" title="${p.problemCode}">${p.problemCode}:${p.solved ? 'AC' : p.attemptsBeforeAccept}</span>`
+            ).join(' ')}</td>
+          </tr>
+        `).join('');
+      } catch (e) { showToast(e.message); }
+    }
+
+    syncAuthUi();
+    loadContests();
+  </script>
+</body>
+</html>
+
